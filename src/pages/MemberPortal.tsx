@@ -7,6 +7,7 @@ export default function MemberPortal({ userId }: { userId: string }) {
     const [plan, setPlan] = useState<any>(null)
     const [payments, setPayments] = useState<any[]>([])
     const [checkins, setCheckins] = useState<any[]>([])
+    const [orders, setOrders] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
@@ -40,6 +41,13 @@ export default function MemberPortal({ userId }: { userId: string }) {
                     .eq('member_id', m.id)
                     .order('created_at', { ascending: false })
                 setCheckins(chk ?? [])
+
+                const { data: ord } = await supabase
+                    .from('product_orders')
+                    .select('*, products(name, price)')
+                    .eq('member_id', m.id)
+                    .order('created_at', { ascending: false })
+                setOrders(ord ?? [])
             }
             setLoading(false)
         })()
@@ -127,6 +135,36 @@ export default function MemberPortal({ userId }: { userId: string }) {
                         </div>
                         <p className="text-xs text-slate-500 mt-2">Show this QR at check-in</p>
                     </div>
+                </div>
+
+                {/* Product orders */}
+                <div className="bg-white border border-[#DDE6E6] rounded-xl p-6">
+                    <h3 className="font-semibold mb-3">Product orders</h3>
+                    {orders.length === 0 ? (
+                        <p className="text-sm text-slate-500">No product orders yet.</p>
+                    ) : (
+                        <ul className="divide-y divide-[#DDE6E6]">
+                            {orders.map(o => (
+                                <li key={o.id} className="py-3 flex items-center justify-between text-sm">
+                                    <div>
+                                        <p className="font-medium">{o.products?.name ?? 'Product'} ×{o.qty}</p>
+                                        <p className="text-xs text-slate-500">
+                                            {o.payment_method} · {new Date(o.created_at).toLocaleString()}
+                                            {o.receipt_no && ` · ${o.receipt_no}`}
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="font-semibold">₱{Number(o.total).toLocaleString()}</p>
+                                        <p className={`text-xs font-medium ${o.status === 'paid' ? 'text-teal-700' :
+                                                o.status === 'pending' ? 'text-amber-600' : 'text-red-600'
+                                            }`}>
+                                            {o.status}
+                                        </p>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
 
                 {/* Payments */}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 
 export default function FrontDesk() {
-    const [tab, setTab] = useState<'register' | 'renew' | 'checkin' | 'walkin' | 'pending'>('register')
+    const [tab, setTab] = useState<'register' | 'renew' | 'checkin' | 'walkin' | 'pending' | 'orders'>('register')
 
     const tabs: { id: typeof tab; label: string }[] = [
         { id: 'register', label: 'Register' },
@@ -10,6 +10,7 @@ export default function FrontDesk() {
         { id: 'checkin', label: 'Check-in' },
         { id: 'walkin', label: 'Walk-in' },
         { id: 'pending', label: 'Pending payments' },
+        { id: 'orders', label: 'Pending orders' },
     ]
 
     return (
@@ -31,6 +32,7 @@ export default function FrontDesk() {
             {tab === 'checkin' && <CheckIn />}
             {tab === 'walkin' && <WalkIn />}
             {tab === 'pending' && <PendingPayments />}
+            {tab === 'orders' && <PendingOrders />}
         </div>
     )
 }
@@ -76,7 +78,7 @@ function Register() {
         })
         if (pe) return setMsg(pe.message)
 
-        setMsg(`✅ Registered ${m.full_name} | Code: ${code} | Receipt: ${receipt} | ₱${plan.price}`)
+        setMsg(`Registered ${m.full_name} | Code: ${code} | Receipt: ${receipt} | ₱${plan.price}`)
         setForm({ full_name: '', phone: '', plan_id: '', method: 'cash', gcash_ref: '' })
     }
 
@@ -127,7 +129,7 @@ function Renew() {
             member_id: m.id, type: 'renewal', amount: price,
             method: 'cash', receipt_no: 'R' + Date.now(),
         })
-        setMsg(`✅ Renewed ${m.full_name} to ${newExpiry}`)
+        setMsg(`Renewed ${m.full_name} to ${newExpiry}`)
         search()
     }
 
@@ -160,17 +162,17 @@ function CheckIn() {
         setMsg('')
         const { data: m } = await supabase.from('members').select('*').eq('member_code', code).single()
         if (!m) return setMsg('Member not found')
-        if (new Date(m.expiry_date) < new Date()) return setMsg(`❌ Expired: ${m.full_name}`)
+        if (new Date(m.expiry_date) < new Date()) return setMsg(`Expired: ${m.full_name}`)
         await supabase.from('checkins').insert({ member_id: m.id, type })
-        setMsg(`✅ Checked in: ${m.full_name} (${type})`)
+        setMsg(`Checked in: ${m.full_name} (${type})`)
     }
 
     return (
         <div className="bg-white p-6 rounded-xl space-y-3 max-w-lg border border-[#DDE6E6]">
             <input className="border p-2 w-full rounded" placeholder="Member Code (QR payload)" value={code} onChange={e => setCode(e.target.value)} />
             <div className="flex gap-2">
-                <button onClick={() => checkin('qr')} className="bg-teal-700 text-white px-4 py-2 rounded">📷 Scan QR (mock)</button>
-                <button onClick={() => checkin('fingerprint')} className="bg-purple-600 text-white px-4 py-2 rounded">👆 Fingerprint (mock)</button>
+                <button onClick={() => checkin('qr')} className="bg-teal-700 text-white px-4 py-2 rounded">Scan QR (mock)</button>
+                <button onClick={() => checkin('fingerprint')} className="bg-purple-600 text-white px-4 py-2 rounded">Fingerprint (mock)</button>
             </div>
             {msg && <p className="text-sm">{msg}</p>}
         </div>
@@ -191,7 +193,7 @@ function WalkIn() {
             gcash_ref: form.ref || null,
             receipt_no: 'W' + Date.now(),
         })
-        setMsg(`✅ Walk-in ₱${form.amount} (${form.method})`)
+        setMsg(`Walk-in ₱${form.amount} (${form.method})`)
         setForm({ amount: '', method: 'cash', ref: '' })
     }
 
@@ -212,7 +214,7 @@ function WalkIn() {
     )
 }
 
-/* ================= PENDING PAYMENTS ================= */
+/* ================= PENDING PAYMENTS (member registration) ================= */
 function PendingPayments() {
     const [members, setMembers] = useState<any[]>([])
     const [msg, setMsg] = useState('')
@@ -231,14 +233,14 @@ function PendingPayments() {
     async function confirm(m: any, method: 'cash' | 'gcash') {
         setMsg('')
         const ref = refs[m.id] || null
-        if (method === 'gcash' && !ref) return setMsg('GCash reference number daalein')
+        if (method === 'gcash' && !ref) return setMsg('GCash reference number is required')
         const { data, error } = await supabase.rpc('confirm_member_payment', {
             p_member_id: m.id,
             p_method: method,
             p_gcash_ref: ref,
         })
         if (error) return setMsg(error.message)
-        setMsg(`✅ Payment confirmed — Receipt: ${data.receipt_no} | ₱${data.amount}`)
+        setMsg(`Payment confirmed — Receipt: ${data.receipt_no} | ₱${data.amount}`)
         load()
     }
 
@@ -246,7 +248,7 @@ function PendingPayments() {
         <div className="bg-white p-6 rounded-xl space-y-3 max-w-3xl border border-[#DDE6E6]">
             <h2 className="font-semibold">Pending Payments</h2>
             {msg && <p className="text-sm text-green-700">{msg}</p>}
-            {members.length === 0 && <p className="text-sm text-slate-500">Koi pending payment nahi hai.</p>}
+            {members.length === 0 && <p className="text-sm text-slate-500">No pending payments.</p>}
             {members.map(m => (
                 <div key={m.id} className="border p-3 rounded flex flex-col sm:flex-row sm:items-center gap-3">
                     <div className="flex-1">
@@ -265,6 +267,54 @@ function PendingPayments() {
                         <button onClick={() => confirm(m, 'cash')} className="bg-teal-700 text-white px-3 py-1.5 rounded text-sm">Cash</button>
                         <button onClick={() => confirm(m, 'gcash')} className="bg-blue-600 text-white px-3 py-1.5 rounded text-sm">GCash</button>
                     </div>
+                </div>
+            ))}
+        </div>
+    )
+}
+
+/* ================= PENDING PRODUCT ORDERS ================= */
+function PendingOrders() {
+    const [orders, setOrders] = useState<any[]>([])
+    const [msg, setMsg] = useState('')
+
+    async function load() {
+        const { data } = await supabase
+            .from('product_orders')
+            .select('*, members(full_name, member_code), products(name, price)')
+            .eq('status', 'pending')
+            .order('created_at', { ascending: false })
+        setOrders(data ?? [])
+    }
+    useEffect(() => { load() }, [])
+
+    async function confirm(id: number) {
+        setMsg('')
+        const { data, error } = await supabase.rpc('confirm_product_order', { p_order_id: id })
+        if (error) return setMsg(error.message)
+        setMsg(`Payment confirmed — Receipt: ${data.receipt_no} | ₱${data.total}`)
+        load()
+    }
+
+    return (
+        <div className="bg-white p-6 rounded-xl space-y-3 max-w-3xl border border-[#DDE6E6]">
+            <h2 className="font-semibold">Pending Product Orders</h2>
+            {msg && <p className="text-sm text-green-700">{msg}</p>}
+            {orders.length === 0 && <p className="text-sm text-slate-500">No pending orders.</p>}
+            {orders.map(o => (
+                <div key={o.id} className="border p-3 rounded flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1">
+                        <b>{o.members?.full_name ?? 'Member'}</b>
+                        <div className="text-xs text-slate-500">
+                            {o.members?.member_code} · {o.products?.name} ×{o.qty} · ₱{o.total} · {o.receipt_no}
+                        </div>
+                    </div>
+                    <button
+                        onClick={() => confirm(o.id)}
+                        className="bg-teal-700 text-white px-3 py-1.5 rounded text-sm"
+                    >
+                        Confirm Cash Payment
+                    </button>
                 </div>
             ))}
         </div>
