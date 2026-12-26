@@ -6,7 +6,6 @@ export default function Admin() {
     const [payments, setPayments] = useState<any[]>([])
     const [audit, setAudit] = useState<any[]>([])
     const [tab, setTab] = useState<'members' | 'void' | 'audit'>('members')
-    const today = new Date().toISOString().slice(0, 10)
 
     async function load() {
         const { data: m } = await supabase.from('members').select('*').order('expiry_date')

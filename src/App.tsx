@@ -11,6 +11,7 @@ import Admin from './pages/Admin'
 import MemberPortal from './pages/MemberPortal'
 import Settings from './pages/Settings'
 import PublicRegister from './pages/PublicRegister'
+import ProductView from './pages/ProductView'
 
 export default function App() {
   const [session, setSession] = useState<any>(null)
@@ -28,21 +29,18 @@ export default function App() {
 
   useEffect(() => {
     if (!session) { setProfile(null); return }
-    supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', session.user.id)
-      .single()
+    supabase.from('profiles').select('*').eq('id', session.user.id).single()
       .then(({ data }) => setProfile(data))
   }, [session])
 
   if (loading) return <div className="p-8 text-slate-500">Loading…</div>
 
-  // Public routes (no login required)
+  // Public routes (work whether logged in or not)
   if (!session) {
     return (
       <Routes>
         <Route path="/register" element={<PublicRegister />} />
+        <Route path="/product/:qr" element={<ProductView />} />
         <Route path="*" element={<Login />} />
       </Routes>
     )
@@ -61,6 +59,7 @@ export default function App() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/portal" element={<MemberPortal userId={session.user.id} />} />
+        <Route path="/product/:qr" element={<ProductView />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Layout>
