@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../supabase'
+import { Clock, CheckCircle, AlertTriangle, CreditCard, Package, QrCode } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
+import { supabase } from '../supabase'
+import { Card, Badge, Spinner } from '../components/ui'
 
 export default function MemberPortal({ userId }: { userId: string }) {
     const [member, setMember] = useState<any>(null)
@@ -12,58 +14,35 @@ export default function MemberPortal({ userId }: { userId: string }) {
 
     useEffect(() => {
         (async () => {
-            const { data: m } = await supabase
-                .from('members')
-                .select('*')
-                .eq('user_id', userId)
-                .maybeSingle()
-
+            const { data: m } = await supabase.from('members').select('*').eq('user_id', userId).maybeSingle()
             if (m) {
                 setMember(m)
                 if (m.plan_id) {
-                    const { data: p } = await supabase
-                        .from('plans')
-                        .select('*')
-                        .eq('id', m.plan_id)
-                        .single()
+                    const { data: p } = await supabase.from('plans').select('*').eq('id', m.plan_id).single()
                     setPlan(p)
                 }
-                const { data: pay } = await supabase
-                    .from('payments')
-                    .select('*')
-                    .eq('member_id', m.id)
-                    .order('created_at', { ascending: false })
+                const { data: pay } = await supabase.from('payments').select('*').eq('member_id', m.id).order('created_at', { ascending: false })
                 setPayments(pay ?? [])
-
-                const { data: chk } = await supabase
-                    .from('checkins')
-                    .select('*')
-                    .eq('member_id', m.id)
-                    .order('created_at', { ascending: false })
+                const { data: chk } = await supabase.from('checkins').select('*').eq('member_id', m.id).order('created_at', { ascending: false })
                 setCheckins(chk ?? [])
-
-                const { data: ord } = await supabase
-                    .from('product_orders')
-                    .select('*, products(name, price)')
-                    .eq('member_id', m.id)
-                    .order('created_at', { ascending: false })
+                const { data: ord } = await supabase.from('product_orders').select('*, products(name, price)').eq('member_id', m.id).order('created_at', { ascending: false })
                 setOrders(ord ?? [])
             }
             setLoading(false)
         })()
     }, [userId])
 
-    if (loading) return <div className="p-8 text-slate-500">Loading…</div>
+    if (loading) return <div className="p-8"><Spinner /></div>
 
     if (!member) {
         return (
             <div className="p-8 max-w-2xl">
-                <div className="bg-white border border-[#DDE6E6] rounded-xl p-6">
+                <Card className="p-6">
                     <h1 className="text-lg font-semibold text-[#0F2A2E]">No member record found</h1>
                     <p className="text-sm text-slate-500 mt-1">
                         Your account is not linked to a member profile yet. Please scan the gym registration QR or contact the front desk.
                     </p>
-                </div>
+                </Card>
             </div>
         )
     }
@@ -76,17 +55,14 @@ export default function MemberPortal({ userId }: { userId: string }) {
     return (
         <div className="min-h-screen bg-[#F3F6F6] text-[#0F2A2E]">
             <div className="max-w-4xl mx-auto px-4 sm:px-8 py-8 space-y-6">
-
-                {/* Header */}
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight">My Portal</h1>
                     <p className="text-sm text-slate-500 mt-1">Your membership details, QR and history</p>
                 </div>
 
-                {/* Pending payment banner */}
                 {pending && (
                     <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex items-start gap-3">
-                        <span className="text-amber-600 text-xl">⏳</span>
+                        <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                         <div>
                             <p className="font-medium text-amber-900">Payment pending</p>
                             <p className="text-sm text-amber-800">
@@ -97,23 +73,35 @@ export default function MemberPortal({ userId }: { userId: string }) {
                     </div>
                 )}
 
-                {/* Profile card */}
-                <div className="bg-white border border-[#DDE6E6] rounded-xl p-6 grid md:grid-cols-3 gap-6 items-center">
+                <Card className="p-6 grid md:grid-cols-3 gap-6 items-center">
                     <div className="md:col-span-2 space-y-3">
-                        <div>
-                            <p className="text-xs uppercase tracking-wider text-slate-500">Member</p>
-                            <h2 className="text-xl font-semibold">{member.full_name}</h2>
-                            <p className="text-sm text-slate-500">{member.member_code}</p>
+                        <div className="flex items-start gap-4">
+                            {member.photo_url ? (
+                                <img
+                                    src={member.photo_url}
+                                    alt={member.full_name}
+                                    className="w-16 h-16 rounded-full object-cover border-2 border-[#DDE6E6]"
+                                />
+                            ) : (
+                                <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center border-2 border-[#DDE6E6]">
+                                    <span className="text-lg font-semibold text-slate-400">
+                                        {member.full_name?.charAt(0)?.toUpperCase()}
+                                    </span>
+                                </div>
+                            )}
+                            <div>
+                                <p className="text-xs uppercase tracking-wider text-slate-500">Member</p>
+                                <h2 className="text-xl font-semibold">{member.full_name}</h2>
+                                <p className="text-sm text-slate-500">{member.member_code}</p>
+                            </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4 text-sm">
                             <Info label="Plan" value={plan?.name ?? '—'} />
                             <Info label="Expiry" value={member.expiry_date} />
-                            <Info
-                                label="Status"
+                            <Info label="Status"
                                 value={isExpired ? 'Expired' : isExpiring ? 'Expiring soon' : 'Active'}
-                                tone={isExpired ? 'red' : isExpiring ? 'amber' : 'teal'}
-                            />
+                                tone={isExpired ? 'red' : isExpiring ? 'amber' : 'teal'} />
                             <Info label="Remaining sessions" value={member.remaining_sessions ?? 0} />
                         </div>
 
@@ -123,8 +111,8 @@ export default function MemberPortal({ userId }: { userId: string }) {
                             </p>
                         )}
                         {isExpired && (
-                            <p className="text-sm text-red-600">
-                                Your membership has expired. Please renew at the counter.
+                            <p className="text-sm text-red-600 flex items-center gap-1">
+                                <AlertTriangle className="w-4 h-4" /> Your membership has expired. Please renew at the counter.
                             </p>
                         )}
                     </div>
@@ -133,13 +121,16 @@ export default function MemberPortal({ userId }: { userId: string }) {
                         <div className="bg-white p-3 rounded-xl border border-[#DDE6E6]">
                             <QRCodeCanvas value={member.member_code} size={140} />
                         </div>
-                        <p className="text-xs text-slate-500 mt-2">Show this QR at check-in</p>
+                        <p className="text-xs text-slate-500 mt-2 flex items-center gap-1">
+                            <QrCode className="w-3 h-3" /> Show this QR at check-in
+                        </p>
                     </div>
-                </div>
+                </Card>
 
-                {/* Product orders */}
-                <div className="bg-white border border-[#DDE6E6] rounded-xl p-6">
-                    <h3 className="font-semibold mb-3">Product orders</h3>
+                <Card className="p-6">
+                    <h3 className="font-semibold mb-3 flex items-center gap-2">
+                        <Package className="w-4 h-4" /> Product orders
+                    </h3>
                     {orders.length === 0 ? (
                         <p className="text-sm text-slate-500">No product orders yet.</p>
                     ) : (
@@ -155,21 +146,18 @@ export default function MemberPortal({ userId }: { userId: string }) {
                                     </div>
                                     <div className="text-right">
                                         <p className="font-semibold">₱{Number(o.total).toLocaleString()}</p>
-                                        <p className={`text-xs font-medium ${o.status === 'paid' ? 'text-teal-700' :
-                                                o.status === 'pending' ? 'text-amber-600' : 'text-red-600'
-                                            }`}>
-                                            {o.status}
-                                        </p>
+                                        <Badge tone={o.status === 'paid' ? 'teal' : o.status === 'pending' ? 'amber' : 'red'}>{o.status}</Badge>
                                     </div>
                                 </li>
                             ))}
                         </ul>
                     )}
-                </div>
+                </Card>
 
-                {/* Payments */}
-                <div className="bg-white border border-[#DDE6E6] rounded-xl p-6">
-                    <h3 className="font-semibold mb-3">Payment history</h3>
+                <Card className="p-6">
+                    <h3 className="font-semibold mb-3 flex items-center gap-2">
+                        <CreditCard className="w-4 h-4" /> Payment history
+                    </h3>
                     {payments.length === 0 ? (
                         <p className="text-sm text-slate-500">No payments recorded yet.</p>
                     ) : (
@@ -190,11 +178,12 @@ export default function MemberPortal({ userId }: { userId: string }) {
                             ))}
                         </ul>
                     )}
-                </div>
+                </Card>
 
-                {/* Attendance */}
-                <div className="bg-white border border-[#DDE6E6] rounded-xl p-6">
-                    <h3 className="font-semibold mb-3">Attendance</h3>
+                <Card className="p-6">
+                    <h3 className="font-semibold mb-3 flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4" /> Attendance
+                    </h3>
                     {checkins.length === 0 ? (
                         <p className="text-sm text-slate-500">No check-ins yet.</p>
                     ) : (
@@ -207,30 +196,17 @@ export default function MemberPortal({ userId }: { userId: string }) {
                             ))}
                         </ul>
                     )}
-                </div>
-
+                </Card>
             </div>
         </div>
     )
 }
 
-function Info({
-    label,
-    value,
-    tone,
-}: {
-    label: string
-    value: any
-    tone?: 'red' | 'amber' | 'teal'
-}) {
+function Info({ label, value, tone }: { label: string; value: any; tone?: 'red' | 'amber' | 'teal' }) {
     const toneCls =
-        tone === 'red'
-            ? 'text-red-600'
-            : tone === 'amber'
-                ? 'text-amber-600'
-                : tone === 'teal'
-                    ? 'text-teal-700'
-                    : 'text-[#0F2A2E]'
+        tone === 'red' ? 'text-red-600' :
+            tone === 'amber' ? 'text-amber-600' :
+                tone === 'teal' ? 'text-teal-700' : 'text-[#0F2A2E]'
     return (
         <div>
             <p className="text-xs uppercase tracking-wider text-slate-500">{label}</p>
