@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Users, CheckCircle, XCircle, FileText, Shield } from 'lucide-react'
+import { Users, CheckCircle, XCircle, FileText, Shield, QrCode, Printer } from 'lucide-react'
+import { QRCodeCanvas } from 'qrcode.react'
 import { supabase } from '../supabase'
 import { useToast } from '../components/Toast'
 import { Card, PageHeader, Button, Badge, Spinner, EmptyState } from '../components/ui'
@@ -9,7 +10,8 @@ export default function Admin() {
     const [payments, setPayments] = useState<any[]>([])
     const [approvals, setApprovals] = useState<any[]>([])
     const [audit, setAudit] = useState<any[]>([])
-    const [tab, setTab] = useState<'members' | 'approvals' | 'void' | 'audit'>('members')
+    const [products, setProducts] = useState<any[]>([])
+    const [tab, setTab] = useState<'members' | 'approvals' | 'void' | 'audit' | 'qrcodes'>('members')
     const [loading, setLoading] = useState(true)
     const { toast } = useToast()
 
@@ -26,6 +28,8 @@ export default function Admin() {
         setApprovals(ap ?? [])
         const { data: a } = await supabase.from('audit_logs').select('*').order('created_at', { ascending: false })
         setAudit(a ?? [])
+        const { data: pr } = await supabase.from('products').select('*').eq('active', true).order('name')
+        setProducts(pr ?? [])
         setLoading(false)
     }
     useEffect(() => { load() }, [])
@@ -63,11 +67,12 @@ export default function Admin() {
         { id: 'approvals', label: `Approvals (${pendingApprovals.length})`, icon: <CheckCircle className="w-4 h-4" /> },
         { id: 'void', label: 'Void', icon: <XCircle className="w-4 h-4" /> },
         { id: 'audit', label: 'Audit', icon: <FileText className="w-4 h-4" /> },
+        { id: 'qrcodes', label: 'QR Codes', icon: <QrCode className="w-4 h-4" /> },
     ] as const
 
     return (
         <div className="p-6 space-y-6">
-            <PageHeader title="Admin Panel" subtitle="Members, approvals, voids and audit log" />
+            <PageHeader title="Admin Panel" subtitle="Members, approvals, voids, audit and QR codes" />
 
             <div className="flex gap-2 flex-wrap">
                 {tabs.map(t => (
@@ -151,6 +156,8 @@ export default function Admin() {
                     ))}
                 </Card>
             )}
+
+            {!loading && tab === 'qrcodes' && <QRCodes products={products} />}
         </div>
     )
 }
@@ -173,6 +180,165 @@ function Group({ title, list, tone }: { title: string; list: any[]; tone: 'green
                     <div className="text-xs text-slate-500">{m.member_code} · exp {m.expiry_date}</div>
                 </div>
             ))}
+        </div>
+    )
+}
+
+/* ============ QR CODES TAB ============ */
+function QRCodes({ products }: { products: any[] }) {
+    const baseUrl = import.meta.env.VITE_APP_URL || 'https://gym-management-system-livid-alpha.vercel.app'
+    const registerUrl = `${baseUrl}/register`
+
+    function printGymQR() {
+        const w = window.open('', '_blank', 'width=600,height=800')
+        if (!w) return
+        const canvas = document.getElementById('gym-qr-canvas') as HTMLCanvasElement | null
+        const dataUrl = canvas ? canvas.toDataURL('image/png') : ''
+        w.document.write(`
+      <html>
+      <head><title>Gym Registration QR</title>
+      <style>
+        body { font-family: system-ui, sans-serif; text-align: center; padding: 60px 20px; }
+        h1 { font-size: 28px; margin: 0 0 8px; }
+        p { color: #555; margin: 0 0 24px; }
+        img { width: 320px; height: 320px; }
+        .url { font-size: 11px; color: #888; word-break: break-all; margin-top: 20px; }
+      </style>
+      </head>
+      <body>
+        <h1>Join Our Gym</h1>
+        <p>Scan to register as a new member</p>
+        <img src="${dataUrl}" />
+        <div class="url">${registerUrl}</div>
+        <script>window.onload = () => setTimeout(() => window.print(), 300)</script>
+      </body>
+      </html>
+    `)
+        w.document.close()
+    }
+
+    function printProductQR(p: any) {
+        const w = window.open('', '_blank', 'width=600,height=800')
+        if (!w) return
+        const canvas = document.getElementById(`prd-qr-${p.id}`) as HTMLCanvasElement | null
+        const dataUrl = canvas ? canvas.toDataURL('image/png') : ''
+        const productUrl = `${baseUrl}/product/${p.qr_code}`
+        w.document.write(`
+      <html>
+      <head><title>${p.name} QR</title>
+      <style>
+        body { font-family: system-ui, sans-serif; text-align: center; padding: 60px 20px; }
+        h1 { font-size: 28px; margin: 0 0 8px; }
+        .price { font-size: 22px; color: #0f766e; font-weight: bold; margin: 12px 0; }
+        p { color: #555; margin: 0 0 24px; }
+        img { width: 300px; height: 300px; }
+        .url { font-size: 11px; color: #888; word-break: break-all; margin-top: 20px; }
+      </style>
+      </head>
+      <body>
+        <h1>${p.name}</h1>
+        <div class="price">₱${Number(p.price).toLocaleString()}</div>
+        <p>Scan to view and buy</p>
+        <img src="${dataUrl}" />
+        <div class="url">${productUrl}</div>
+        <script>window.onload = () => setTimeout(() => window.print(), 300)</script>
+      </body>
+      </html>
+    `)
+        w.document.close()
+    }
+
+    return (
+        <div className="space-y-6">
+
+            {/* Gym Registration QR */}
+            <Card className="p-6">
+                <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+                        <QrCode className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h2 className="font-bold text-slate-900">Gym Registration QR</h2>
+                        <p className="text-xs text-slate-500">Print and place at the gym wall or counter — new members scan to register</p>
+                    </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-start gap-6">
+                    <div className="bg-white p-4 rounded-xl border border-slate-200">
+                        <QRCodeCanvas
+                            id="gym-qr-canvas"
+                            value={registerUrl}
+                            size={220}
+                            level="H"
+                            includeMargin
+                        />
+                    </div>
+                    <div className="flex-1 space-y-3">
+                        <div>
+                            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">URL</p>
+                            <p className="text-sm text-slate-700 break-all">{registerUrl}</p>
+                        </div>
+                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
+                            <b>How it works:</b>
+                            <ol className="list-decimal ml-4 mt-1 space-y-0.5">
+                                <li>A new member scans the QR code</li>
+                                <li>The registration form opens</li>
+                                <li>They fill in name, email, phone, plan, and password</li>
+                                <li>They receive an account and member code</li>
+                                <li>They complete payment at the counter</li>
+                            </ol>
+                        </div>
+                        <button
+                            onClick={printGymQR}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-sm font-semibold shadow-md shadow-teal-500/25"
+                        >
+                            <Printer className="w-4 h-4" /> Print QR Sticker
+                        </button>
+                    </div>
+                </div>
+            </Card>
+
+            {/* Product QRs */}
+            <Card className="p-6">
+                <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                        <QrCode className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h2 className="font-bold text-slate-900">Product QRs ({products.length})</h2>
+                        <p className="text-xs text-slate-500">Print these and stick on shelves — members scan to view and buy</p>
+                    </div>
+                </div>
+
+                {products.length === 0 && (
+                    <p className="text-sm text-slate-500">No products yet. Add products from the Products → Inventory tab.</p>
+                )}
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {products.map(p => (
+                        <div key={p.id} className="border border-slate-200 rounded-xl p-4 flex gap-3 items-center">
+                            <div className="bg-white p-2 rounded-lg border border-slate-200">
+                                <QRCodeCanvas
+                                    id={`prd-qr-${p.id}`}
+                                    value={`${baseUrl}/product/${p.qr_code}`}
+                                    size={80}
+                                    level="H"
+                                />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <b className="text-slate-900 text-sm block truncate">{p.name}</b>
+                                <div className="text-xs text-slate-500">₱{Number(p.price).toLocaleString()}</div>
+                                <button
+                                    onClick={() => printProductQR(p)}
+                                    className="mt-2 inline-flex items-center gap-1 text-[11px] text-teal-700 hover:underline font-semibold"
+                                >
+                                    <Printer className="w-3 h-3" /> Print sticker
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </Card>
         </div>
     )
 }

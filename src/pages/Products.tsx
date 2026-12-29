@@ -38,8 +38,8 @@ export default function Products() {
                                 key={t.id}
                                 onClick={() => setTab(t.id)}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${active
-                                        ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md shadow-teal-500/25'
-                                        : 'bg-white border border-slate-200 text-slate-600 hover:border-teal-300 hover:text-teal-700'
+                                    ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md shadow-teal-500/25'
+                                    : 'bg-white border border-slate-200 text-slate-600 hover:border-teal-300 hover:text-teal-700'
                                     }`}
                             >
                                 <Icon className="w-3.5 h-3.5" />{t.label}
@@ -63,7 +63,7 @@ function ProductPOS() {
     const [loading, setLoading] = useState(true)
     const [busy, setBusy] = useState(false)
     const { toast } = useToast()
-    const baseUrl = window.location.origin
+    const baseUrl = import.meta.env.VITE_APP_URL || 'https://gym-management-system-livid-alpha.vercel.app'
 
     async function load() {
         const { data } = await supabase.from('products').select('*').eq('active', true).order('name')
@@ -185,7 +185,7 @@ function ProductPOS() {
                             <X className="w-5 h-5" />
                         </button>
                         <h2 className="font-bold text-lg text-slate-900">{showQR.name}</h2>
-                        <p className="text-xs text-slate-500">Scan to view & buy</p>
+                        <p className="text-xs text-slate-500">Scan to view and buy</p>
                         <div className="flex justify-center">
                             <QRCodeCanvas value={`${baseUrl}/product/${showQR.qr_code}`} size={180} />
                         </div>
@@ -279,8 +279,8 @@ function Inventory() {
                                     <div className="text-xs text-slate-500">₱{Number(p.price).toLocaleString()}</div>
                                 </div>
                                 <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${p.stock <= 0 ? 'bg-red-100 text-red-700' :
-                                        p.stock < 10 ? 'bg-amber-100 text-amber-700' :
-                                            'bg-teal-100 text-teal-700'
+                                    p.stock < 10 ? 'bg-amber-100 text-amber-700' :
+                                        'bg-teal-100 text-teal-700'
                                     }`}>
                                     {p.stock} pcs
                                 </span>
