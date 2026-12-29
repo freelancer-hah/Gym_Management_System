@@ -204,7 +204,6 @@ function Inventory() {
     const [loading, setLoading] = useState(true)
     const [showForm, setShowForm] = useState(false)
     const [editing, setEditing] = useState<any>(null)
-    const [busy, setBusy] = useState(false)
     const { toast } = useToast()
 
     async function load() {
@@ -348,10 +347,8 @@ function ProductForm({ initial, onClose, onSaved }: { initial: any; onClose: () 
 
         setBusy(true)
 
-        // Auto-generate QR code for new products
         let qrCode = initial?.qr_code
         if (!isEdit) {
-            // Fetch next id-ish or generate unique
             const { data: maxRow } = await supabase
                 .from('products').select('id').order('id', { ascending: false }).limit(1).maybeSingle()
             const nextNum = (maxRow?.id ?? 0) + 1
@@ -379,7 +376,6 @@ function ProductForm({ initial, onClose, onSaved }: { initial: any; onClose: () 
             productId = data.id
         }
 
-        // Upload image if selected
         if (image && productId) {
             try {
                 const url = await uploadProductImage(image, qrCode)
@@ -408,7 +404,6 @@ function ProductForm({ initial, onClose, onSaved }: { initial: any; onClose: () 
                 </div>
 
                 <div className="p-5 space-y-3 max-h-[75vh] overflow-y-auto">
-                    {/* Image upload */}
                     <div className="flex gap-3 items-start">
                         <div>
                             <label className={labelBase}>Image</label>
