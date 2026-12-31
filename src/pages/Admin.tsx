@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Users, CheckCircle, XCircle, FileText, Shield, QrCode, Printer } from 'lucide-react'
+import { Users, CheckCircle, XCircle, FileText, Shield, QrCode, Printer, Download } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
+import * as XLSX from 'xlsx'
 import { supabase } from '../supabase'
 import { useToast } from '../components/Toast'
 import { Card, PageHeader, Button, Badge, Spinner, EmptyState } from '../components/ui'
@@ -17,13 +18,16 @@ export default function Admin() {
 
     async function load() {
         setLoading(true)
-        const { data: m } = await supabase.from('members').select('*').order('expiry_date')
+        const { data: m } = await supabase
+            .from('members')
+            .select('*, plans(*)')
+            .order('expiry_date')
         setMembers(m ?? [])
         const { data: p } = await supabase.from('payments').select('*').order('created_at', { ascending: false })
         setPayments(p ?? [])
         const { data: ap } = await supabase
             .from('pending_approvals')
-            .select('*, members(full_name, member_code), profiles:requested_by(full_name)')
+            .select('*, members(full_name, member_code, user_id), profiles:requested_by(full_name)')
             .order('created_at', { ascending: false })
         setApprovals(ap ?? [])
         const { data: a } = await supabase.from('audit_logs').select('*').order('created_at', { ascending: false })
@@ -50,8 +54,63 @@ export default function Admin() {
             p_reason: reason,
         })
         if (error) return toast(error.message, 'error')
-        toast(decision === 'approved' ? `Approved — Receipt: ${data.receipt_no}` : 'Request rejected', decision === 'approved' ? 'success' : 'info')
+        toast(
+            decision === 'approved'
+                ? `Approved — Receipt: ${data.receipt_no} — Account activated`
+                : 'Request rejected',
+            decision === 'approved' ? 'success' : 'info'
+        )
         load()
+    }
+
+    function exportToExcel() {
+        // Prepare rows with proper types
+        const data = members.map(m => ({
+            'Member Code': m.member_code ?? '',
+            'Full Name': m.full_name ?? '',
+            'Email': m.email ?? '',
+            'Phone': m.phone ?? '',
+            'Plan': m.plans?.name ?? '',
+            'Start Date': m.start_date ?? '',
+            'Expiry Date': m.expiry_date ?? '',
+            'Status': m.status ?? '',
+            'Payment Status': m.payment_status ?? '',
+            'Remaining Sessions': Number(m.remaining_sessions ?? 0),
+            'Photo URL': m.photo_url ?? '',
+            'Created At': m.created_at
+                ? new Date(m.created_at).toLocaleString('en-GB', {
+                    day: '2-digit', month: 'short', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit'
+                })
+                : ''
+        }))
+
+        const worksheet = XLSX.utils.json_to_sheet(data)
+
+        // Auto column widths
+        const colWidths = [
+            { wch: 12 }, // Member Code
+            { wch: 22 }, // Full Name
+            { wch: 28 }, // Email
+            { wch: 15 }, // Phone
+            { wch: 12 }, // Plan
+            { wch: 14 }, // Start Date
+            { wch: 14 }, // Expiry Date
+            { wch: 10 }, // Status
+            { wch: 16 }, // Payment Status
+            { wch: 18 }, // Remaining Sessions
+            { wch: 40 }, // Photo URL
+            { wch: 22 }, // Created At
+        ]
+        worksheet['!cols'] = colWidths
+
+        const workbook = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Members')
+
+        const fileName = `members-${new Date().toISOString().slice(0, 10)}.xlsx`
+        XLSX.writeFile(workbook, fileName)
+
+        toast(`Exported ${members.length} members to Excel`, 'success')
     }
 
     const active = members.filter(m => m.status === 'active')
@@ -90,10 +149,20 @@ export default function Admin() {
             {loading && <Spinner />}
 
             {!loading && tab === 'members' && (
-                <div className="grid md:grid-cols-3 gap-4">
-                    <Group title="Active" list={active} tone="green" />
-                    <Group title="Expired" list={expired} tone="red" />
-                    <Group title="Expiring (7d)" list={expiring} tone="amber" />
+                <div className="space-y-4">
+                    <div className="flex justify-end">
+                        <button
+                            onClick={exportToExcel}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-sm font-semibold shadow-md shadow-teal-500/25"
+                        >
+                            <Download className="w-4 h-4" /> Export to Excel
+                        </button>
+                    </div>
+                    <div className="grid md:grid-cols-3 gap-4">
+                        <Group title="Active" list={active} tone="green" />
+                        <Group title="Expired" list={expired} tone="red" />
+                        <Group title="Expiring (7d)" list={expiring} tone="amber" />
+                    </div>
                 </div>
             )}
 
@@ -114,6 +183,11 @@ export default function Admin() {
                                     {a.members?.full_name ?? 'Walk-in'} {a.members?.member_code && `(${a.members.member_code})`}
                                     {' · '}Requested by {a.profiles?.full_name ?? 'staff'} · {new Date(a.created_at).toLocaleString()}
                                 </div>
+                                {a.members?.user_id && a.status === 'pending' && (
+                                    <div className="text-[10px] text-amber-700 mt-1">
+                                        Member account will be activated upon approval
+                                    </div>
+                                )}
                                 {a.review_reason && <div className="text-xs text-slate-600 mt-1">Reason: {a.review_reason}</div>}
                             </div>
                             {a.status === 'pending' && (
@@ -177,7 +251,9 @@ function Group({ title, list, tone }: { title: string; list: any[]; tone: 'green
             {list.map(m => (
                 <div key={m.id} className="bg-white p-2 rounded-lg mb-1.5 text-sm border border-[#DDE6E6]">
                     <b>{m.full_name}</b>
-                    <div className="text-xs text-slate-500">{m.member_code} · exp {m.expiry_date}</div>
+                    <div className="text-xs text-slate-500">
+                        {m.member_code} · {m.plans?.name ?? '—'} · exp {m.expiry_date}
+                    </div>
                 </div>
             ))}
         </div>
@@ -251,7 +327,6 @@ function QRCodes({ products }: { products: any[] }) {
     return (
         <div className="space-y-6">
 
-            {/* Gym Registration QR */}
             <Card className="p-6">
                 <div className="flex items-center gap-3 mb-4">
                     <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
@@ -298,7 +373,6 @@ function QRCodes({ products }: { products: any[] }) {
                 </div>
             </Card>
 
-            {/* Product QRs */}
             <Card className="p-6">
                 <div className="flex items-center gap-3 mb-4">
                     <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">

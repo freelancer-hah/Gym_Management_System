@@ -47,8 +47,8 @@ export default function FrontDesk() {
                                 key={t.id}
                                 onClick={() => setTab(t.id)}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${active
-                                        ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md shadow-teal-500/25'
-                                        : 'bg-white border border-slate-200 text-slate-600 hover:border-teal-300 hover:text-teal-700'
+                                    ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md shadow-teal-500/25'
+                                    : 'bg-white border border-slate-200 text-slate-600 hover:border-teal-300 hover:text-teal-700'
                                     }`}
                             >
                                 <Icon className="w-3.5 h-3.5" />
@@ -220,10 +220,10 @@ function Register() {
                                         type="button"
                                         onClick={() => setForm({ ...form, method: m })}
                                         className={`h-[40px] flex items-center justify-center gap-1.5 rounded-xl border-2 font-semibold text-xs transition-all ${active
-                                                ? m === 'cash'
-                                                    ? 'border-teal-500 bg-teal-50 text-teal-700'
-                                                    : 'border-blue-500 bg-blue-50 text-blue-700'
-                                                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                                            ? m === 'cash'
+                                                ? 'border-teal-500 bg-teal-50 text-teal-700'
+                                                : 'border-blue-500 bg-blue-50 text-blue-700'
+                                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                                             }`}
                                     >
                                         <CreditCard className="w-3.5 h-3.5" />
@@ -321,8 +321,9 @@ function Renew() {
     async function search() {
         setLoading(true)
         const { data } = await supabase
-            .from('members').select('*, plans(*)')
-            .or(`full_name.ilike.%${q}%,member_code.ilike.%${q}%`)
+            .from('members')
+            .select('*, plans(*)')
+            .or(`full_name.ilike.%${q}%,member_code.ilike.%${q}%,email.ilike.%${q}%`)
         setMembers(data ?? [])
         setLoading(false)
     }
@@ -351,7 +352,7 @@ function Renew() {
             </div>
 
             <div className="flex gap-2">
-                <input className={inputBase} placeholder="Search by name or member code"
+                <input className={inputBase} placeholder="Search by name, code or email"
                     value={q} onChange={e => setQ(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && search()} />
                 <button onClick={search}
@@ -368,7 +369,7 @@ function Renew() {
                         <Users className="w-6 h-6 text-slate-400" />
                     </div>
                     <p className="text-sm font-medium text-slate-600">No members found</p>
-                    <p className="text-xs text-slate-400 mt-0.5">Try a different name or code.</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Try a different name, code or email.</p>
                 </div>
             )}
 
@@ -377,7 +378,9 @@ function Renew() {
                     <div key={m.id} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-teal-300 hover:bg-teal-50/30 transition">
                         <div>
                             <div className="font-semibold text-slate-900 text-sm">{m.full_name}</div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">{m.member_code} · Exp: {m.expiry_date} · {m.status}</div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                                {m.member_code}{m.email ? ` · ${m.email}` : ''} · Exp: {m.expiry_date} · {m.status}
+                            </div>
                         </div>
                         <button onClick={() => renew(m)}
                             className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm transition">
@@ -480,8 +483,8 @@ function WalkIn() {
                         return (
                             <button key={m} type="button" onClick={() => setForm({ ...form, method: m })}
                                 className={`h-[40px] flex items-center justify-center gap-1.5 rounded-xl border-2 font-semibold text-xs transition-all ${active
-                                        ? m === 'cash' ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-blue-500 bg-blue-50 text-blue-700'
-                                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                                    ? m === 'cash' ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-blue-500 bg-blue-50 text-blue-700'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                                     }`}>
                                 <CreditCard className="w-3.5 h-3.5" />{m === 'cash' ? 'Cash' : 'GCash'}
                             </button>
@@ -725,8 +728,8 @@ function MyRequests() {
                                 {r.review_reason && <div className="text-[11px] text-slate-600 mt-0.5">Reason: {r.review_reason}</div>}
                             </div>
                             <span className={`px-2 py-1 rounded-lg text-[10px] font-semibold ${r.status === 'pending' ? 'bg-amber-100 text-amber-700' :
-                                    r.status === 'approved' ? 'bg-teal-100 text-teal-700' :
-                                        'bg-red-100 text-red-700'
+                                r.status === 'approved' ? 'bg-teal-100 text-teal-700' :
+                                    'bg-red-100 text-red-700'
                                 }`}>
                                 {r.status}
                             </span>

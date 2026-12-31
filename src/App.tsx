@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
+import { Clock, AlertTriangle } from 'lucide-react'
 import { supabase } from './supabase'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
@@ -16,6 +17,7 @@ import ProductView from './pages/ProductView'
 export default function App() {
   const [session, setSession] = useState<any>(null)
   const [profile, setProfile] = useState<any>(null)
+  const [member, setMember] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -28,14 +30,19 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!session) { setProfile(null); return }
-    supabase.from('profiles').select('*').eq('id', session.user.id).single()
-      .then(({ data }) => setProfile(data))
+    if (!session) { setProfile(null); setMember(null); return }
+    (async () => {
+      const { data: p } = await supabase.from('profiles').select('*').eq('id', session.user.id).single()
+      setProfile(p)
+      if (p?.role === 'member') {
+        const { data: m } = await supabase.from('members').select('*').eq('user_id', session.user.id).maybeSingle()
+        setMember(m)
+      }
+    })()
   }, [session])
 
   if (loading) return <div className="p-8 text-slate-500">Loading…</div>
 
-  // Public routes (work whether logged in or not)
   if (!session) {
     return (
       <Routes>
@@ -47,6 +54,16 @@ export default function App() {
   }
 
   const role = profile?.role ?? 'member'
+
+  // 1. Pending approval check
+  if (role === 'member' && profile?.status === 'pending') {
+    return <PendingApprovalScreen email={session.user.email ?? ''} />
+  }
+
+  // 2. Expired member check (login blocked)
+  if (role === 'member' && member && new Date(member.expiry_date) < new Date()) {
+    return <ExpiredScreen email={session.user.email ?? ''} member={member} />
+  }
 
   return (
     <Layout role={role}>
@@ -63,6 +80,71 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Layout>
+  )
+}
+
+function PendingApprovalScreen({ email }: { email: string }) {
+  async function logout() { await supabase.auth.signOut() }
+  return (
+    <div className="min-h-screen bg-[#F3F6F6] flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl border border-[#DDE6E6] p-8 max-w-md w-full text-center space-y-4">
+        <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center">
+          <Clock className="w-8 h-8 text-amber-600" />
+        </div>
+        <div>
+          <h1 className="text-xl font-semibold text-[#0F2A2E]">Account pending approval</h1>
+          <p className="text-sm text-slate-600 mt-2">
+            Your account (<b>{email}</b>) has been created, but it is waiting for admin approval.
+          </p>
+        </div>
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 text-left">
+          <b>What to do next:</b>
+          <ol className="list-decimal ml-4 mt-1 space-y-0.5">
+            <li>Go to the gym counter</li>
+            <li>Show your member code or QR</li>
+            <li>Complete your payment</li>
+            <li>Admin will approve your account</li>
+            <li>You can then login and access your portal</li>
+          </ol>
+        </div>
+        <button onClick={logout} className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-lg font-medium">
+          Logout
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function ExpiredScreen({ email, member }: { email: string; member: any }) {
+  async function logout() { await supabase.auth.signOut() }
+  return (
+    <div className="min-h-screen bg-[#F3F6F6] flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl border border-[#DDE6E6] p-8 max-w-md w-full text-center space-y-4">
+        <div className="w-16 h-16 mx-auto rounded-2xl bg-red-100 flex items-center justify-center">
+          <AlertTriangle className="w-8 h-8 text-red-600" />
+        </div>
+        <div>
+          <h1 className="text-xl font-semibold text-[#0F2A2E]">Membership expired</h1>
+          <p className="text-sm text-slate-600 mt-2">
+            Your membership expired on <b>{member.expiry_date}</b>.
+          </p>
+          <p className="text-xs text-slate-500 mt-1">Account: {email}</p>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-900 text-left">
+          <b>How to renew:</b>
+          <ol className="list-decimal ml-4 mt-1 space-y-0.5">
+            <li>Visit the gym front desk</li>
+            <li>Show your member code: <b>{member.member_code}</b></li>
+            <li>Pay the renewal fee</li>
+            <li>Cashier will send a renewal request</li>
+            <li>Admin approves — then you can login again</li>
+          </ol>
+        </div>
+        <button onClick={logout} className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-lg font-medium">
+          Logout
+        </button>
+      </div>
+    </div>
   )
 }
 

@@ -44,6 +44,7 @@ export default function PublicRegister() {
                 id: authData.user.id,
                 full_name: form.full_name,
                 role: 'member',
+                status: 'pending',
             })
         }
 
@@ -80,6 +81,10 @@ export default function PublicRegister() {
                             <li>Pay ₱{done.price} via Cash or GCash</li>
                             <li>Cashier will confirm your payment</li>
                         </ol>
+                    </div>
+
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 text-left">
+                        <b>Important:</b> Your account will be activated after admin approval. Please complete payment at the counter first.
                     </div>
 
                     <a href="/" className="block bg-teal-700 text-white py-2.5 rounded-lg font-medium hover:bg-teal-800">
