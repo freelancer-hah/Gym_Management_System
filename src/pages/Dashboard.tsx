@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Users, Clock, AlertTriangle, CheckCircle, Package, CreditCard, ArrowRight, ShieldAlert } from 'lucide-react'
+import {
+    Users, Clock, AlertTriangle, CheckCircle, Package,
+    CreditCard, ArrowRight, ShieldAlert
+} from 'lucide-react'
 import { supabase } from '../supabase'
 import { Card, Spinner } from '../components/ui'
 

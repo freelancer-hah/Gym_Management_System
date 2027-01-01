@@ -3,6 +3,7 @@ import { Receipt, Plus, AlertTriangle, CheckCircle } from 'lucide-react'
 import { supabase } from '../supabase'
 import { useToast } from '../components/Toast'
 import { Card, PageHeader, Button, Input, EmptyState } from '../components/ui'
+
 export default function Closing() {
     const [expenses, setExpenses] = useState<any[]>([])
     const [closing, setClosing] = useState<any>(null)
