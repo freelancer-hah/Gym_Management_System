@@ -13,6 +13,8 @@ import MemberPortal from './pages/MemberPortal'
 import Settings from './pages/Settings'
 import PublicRegister from './pages/PublicRegister'
 import ProductView from './pages/ProductView'
+import WalkinView from './pages/WalkinView'
+import Reports from './pages/Reports'
 
 export default function App() {
   const [session, setSession] = useState<any>(null)
@@ -48,6 +50,7 @@ export default function App() {
       <Routes>
         <Route path="/register" element={<PublicRegister />} />
         <Route path="/product/:qr" element={<ProductView />} />
+        <Route path="/walkin" element={<WalkinView />} />
         <Route path="*" element={<Login />} />
       </Routes>
     )
@@ -55,12 +58,10 @@ export default function App() {
 
   const role = profile?.role ?? 'member'
 
-  // 1. Pending approval check
   if (role === 'member' && profile?.status === 'pending') {
     return <PendingApprovalScreen email={session.user.email ?? ''} />
   }
 
-  // 2. Expired member check (login blocked)
   if (role === 'member' && member && new Date(member.expiry_date) < new Date()) {
     return <ExpiredScreen email={session.user.email ?? ''} member={member} />
   }
@@ -73,10 +74,12 @@ export default function App() {
         <Route path="/coaching" element={<Coaching />} />
         <Route path="/products" element={<Products />} />
         <Route path="/closing" element={<Closing />} />
+        <Route path="/reports" element={<Reports />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/portal" element={<MemberPortal userId={session.user.id} />} />
         <Route path="/product/:qr" element={<ProductView />} />
+        <Route path="/walkin" element={<WalkinView />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Layout>

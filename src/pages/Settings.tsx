@@ -38,8 +38,8 @@ export default function Settings() {
                                 key={t.id}
                                 onClick={() => setTab(t.id)}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${active
-                                    ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md shadow-teal-500/25'
-                                    : 'bg-white border border-slate-200 text-slate-600 hover:border-teal-300 hover:text-teal-700'
+                                        ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md shadow-teal-500/25'
+                                        : 'bg-white border border-slate-200 text-slate-600 hover:border-teal-300 hover:text-teal-700'
                                     }`}
                             >
                                 <Icon className="w-3.5 h-3.5" />{t.label}
@@ -74,6 +74,7 @@ function General() {
             coach_split_pct: s.coach_split_pct,
             gym_split_pct: s.gym_split_pct,
             expiring_days: s.expiring_days,
+            walkin_rate: s.walkin_rate,
         }).eq('id', 1)
         setBusy(false)
         if (error) return toast(error.message, 'error')
@@ -86,7 +87,7 @@ function General() {
         <div className={`${cardBase} p-5 max-w-lg space-y-4`}>
             <div>
                 <h2 className="font-bold text-slate-900 text-sm">General Settings</h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">Gym info, split percentages and expiring window</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Gym info, split percentages, expiring window and walk-in rate</p>
             </div>
 
             <div>
@@ -113,6 +114,14 @@ function General() {
                 <input className={inputBase} type="number" value={s.expiring_days || 7}
                     onChange={e => setS({ ...s, expiring_days: Number(e.target.value) })} />
                 <p className="text-[10px] text-slate-400 mt-1">Members expiring within this many days are shown as "Expiring soon"</p>
+            </div>
+
+            {/* Walk-in Rate */}
+            <div>
+                <label className={labelBase}>Walk-in Rate (₱)</label>
+                <input className={inputBase} type="number" value={s.walkin_rate || 200}
+                    onChange={e => setS({ ...s, walkin_rate: Number(e.target.value) })} />
+                <p className="text-[10px] text-slate-400 mt-1">Default amount for walk-in customers (shown on QR page)</p>
             </div>
 
             <button onClick={save} disabled={busy}

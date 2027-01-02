@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
+import { ShoppingCart, CheckCircle, AlertTriangle } from 'lucide-react'
 import { supabase } from '../supabase'
 
 export default function ProductView() {
@@ -7,24 +8,17 @@ export default function ProductView() {
     const [product, setProduct] = useState<any>(null)
     const [loading, setLoading] = useState(true)
     const [session, setSession] = useState<any>(null)
-    const [member, setMember] = useState<any>(null)
     const [qty, setQty] = useState(1)
-    const [method, setMethod] = useState<'gcash' | 'cash'>('gcash')
-    const [ref, setRef] = useState('')
+    const [guestName, setGuestName] = useState('')
+    const [guestPhone, setGuestPhone] = useState('')
     const [msg, setMsg] = useState('')
     const [done, setDone] = useState<any>(null)
     const [busy, setBusy] = useState(false)
-    const navigate = useNavigate()
 
     useEffect(() => {
         (async () => {
             const { data: { session } } = await supabase.auth.getSession()
             setSession(session)
-            if (session) {
-                const { data: m } = await supabase
-                    .from('members').select('*').eq('user_id', session.user.id).maybeSingle()
-                setMember(m)
-            }
             if (qr) {
                 const { data } = await supabase.rpc('get_product_by_qr', { p_qr: qr })
                 setProduct(data)
@@ -33,21 +27,23 @@ export default function ProductView() {
         })()
     }, [qr])
 
-    async function buy() {
-        if (!member) return
+    async function reserve() {
         setMsg('')
         if (qty < 1) return setMsg('Quantity must be at least 1')
-        if (method === 'gcash' && !ref) return setMsg('Enter GCash reference number')
+        if (!session && (!guestName.trim() || !guestPhone.trim())) {
+            return setMsg('Please enter your name and phone (or login)')
+        }
+
         setBusy(true)
-        const { data, error } = await supabase.rpc('place_product_order', {
+        const { data, error } = await supabase.rpc('reserve_product_order', {
             p_product_id: product.id,
             p_qty: qty,
-            p_method: method,
-            p_gcash_ref: method === 'gcash' ? ref : null,
+            p_guest_name: session ? null : guestName.trim(),
+            p_guest_phone: session ? null : guestPhone.trim(),
         })
         setBusy(false)
         if (error) return setMsg(error.message)
-        setDone({ ...data, product_name: product.name, method })
+        setDone({ ...data, product_name: product.name })
     }
 
     if (loading) return <div className="min-h-screen bg-[#F3F6F6] p-8 text-slate-500">Loading…</div>
@@ -67,21 +63,22 @@ export default function ProductView() {
     if (done) {
         return (
             <div className="min-h-screen bg-[#F3F6F6] flex items-center justify-center p-4">
-                <div className="bg-white border border-[#DDE6E6] rounded-xl p-8 max-w-md w-full text-center space-y-4">
-                    <div className="text-5xl">{done.status === 'paid' ? '✅' : '⏳'}</div>
-                    <h1 className="text-xl font-semibold text-[#0F2A2E]">
-                        {done.status === 'paid' ? 'Payment successful' : 'Order reserved'}
-                    </h1>
+                <div className="bg-white border border-[#DDE6E6] rounded-2xl p-8 max-w-md w-full text-center space-y-4">
+                    <div className="w-16 h-16 mx-auto rounded-2xl bg-teal-100 flex items-center justify-center">
+                        <CheckCircle className="w-8 h-8 text-teal-600" />
+                    </div>
+                    <h1 className="text-xl font-semibold text-[#0F2A2E]">Order reserved!</h1>
                     <p className="text-sm text-slate-600">
-                        {done.status === 'paid'
-                            ? 'Your product is ready for pickup at the counter.'
-                            : 'Please pay at the counter to complete your order.'}
+                        Show this order code at the counter to complete payment.
                     </p>
+                    <div className="bg-teal-50 border border-teal-200 rounded-xl p-4">
+                        <p className="text-xs uppercase tracking-wide text-teal-700 font-semibold">Order Code</p>
+                        <p className="text-2xl font-bold text-teal-700 font-mono mt-1">{done.order_code}</p>
+                    </div>
                     <div className="bg-[#F3F6F6] rounded-xl p-4 text-left space-y-2 text-sm">
                         <div className="flex justify-between"><span className="text-slate-500">Product</span><b>{done.product_name}</b></div>
-                        <div className="flex justify-between"><span className="text-slate-500">Total</span><b>₱{done.total}</b></div>
-                        <div className="flex justify-between"><span className="text-slate-500">Receipt</span><b>{done.receipt_no}</b></div>
-                        <div className="flex justify-between"><span className="text-slate-500">Method</span><b className="capitalize">{done.method}</b></div>
+                        <div className="flex justify-between"><span className="text-slate-500">Qty</span><b>{done.qty}</b></div>
+                        <div className="flex justify-between"><span className="text-slate-500">Total</span><b>₱{Number(done.total).toLocaleString()}</b></div>
                     </div>
                     <Link to="/" className="block bg-teal-700 text-white py-2.5 rounded-lg font-medium hover:bg-teal-800">
                         Back to Home
@@ -91,8 +88,8 @@ export default function ProductView() {
         )
     }
 
-    const total = Number(product.price) * qty
     const outOfStock = product.stock <= 0
+    const total = Number(product.price) * qty
     const maxQty = Math.min(product.stock, 20)
 
     return (
@@ -116,60 +113,34 @@ export default function ProductView() {
                     </div>
 
                     {!session && (
-                        <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 text-sm text-amber-900">
-                            Please <Link to="/" className="underline font-medium">login</Link> to place an order.
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900">
+                            You can reserve as a guest. Enter your name and phone — or{' '}
+                            <Link to="/" className="underline font-medium">login</Link> to link this order to your account.
                         </div>
                     )}
 
-                    {session && !member && (
-                        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800">
-                            Your account is not linked to a member profile. Please contact the front desk.
-                        </div>
-                    )}
-
-                    {session && member && !outOfStock && (
+                    {!outOfStock && (
                         <>
                             <div>
                                 <label className="text-sm text-slate-600">Quantity</label>
                                 <div className="flex items-center gap-2 mt-1">
                                     <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-10 h-10 rounded-lg bg-slate-100">−</button>
-                                    <input
-                                        type="number"
-                                        value={qty}
-                                        min={1}
-                                        max={maxQty}
+                                    <input type="number" value={qty} min={1} max={maxQty}
                                         onChange={e => setQty(Math.max(1, Math.min(maxQty, Number(e.target.value) || 1)))}
-                                        className="w-16 text-center border border-[#DDE6E6] rounded-lg p-2"
-                                    />
+                                        className="w-16 text-center border border-[#DDE6E6] rounded-lg p-2" />
                                     <button onClick={() => setQty(q => Math.min(maxQty, q + 1))} className="w-10 h-10 rounded-lg bg-slate-100">+</button>
                                 </div>
                             </div>
 
-                            <div>
-                                <label className="text-sm text-slate-600">Payment method</label>
-                                <div className="flex gap-2 mt-1">
-                                    <button
-                                        onClick={() => setMethod('gcash')}
-                                        className={`flex-1 py-2 rounded-lg border text-sm font-medium ${method === 'gcash' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-[#DDE6E6]'}`}
-                                    >
-                                        GCash
-                                    </button>
-                                    <button
-                                        onClick={() => setMethod('cash')}
-                                        className={`flex-1 py-2 rounded-lg border text-sm font-medium ${method === 'cash' ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-[#DDE6E6]'}`}
-                                    >
-                                        Pay at counter
-                                    </button>
+                            {!session && (
+                                <div className="space-y-2">
+                                    <input className="border border-[#DDE6E6] p-2.5 w-full rounded-lg outline-none focus:border-teal-600"
+                                        placeholder="Your Name" value={guestName}
+                                        onChange={e => setGuestName(e.target.value)} />
+                                    <input className="border border-[#DDE6E6] p-2.5 w-full rounded-lg outline-none focus:border-teal-600"
+                                        placeholder="Your Phone" value={guestPhone}
+                                        onChange={e => setGuestPhone(e.target.value)} />
                                 </div>
-                            </div>
-
-                            {method === 'gcash' && (
-                                <input
-                                    className="border border-[#DDE6E6] p-2.5 w-full rounded-lg outline-none focus:border-teal-600"
-                                    placeholder="GCash reference number"
-                                    value={ref}
-                                    onChange={e => setRef(e.target.value)}
-                                />
                             )}
 
                             <div className="border-t border-[#DDE6E6] pt-3 flex justify-between">
@@ -177,27 +148,25 @@ export default function ProductView() {
                                 <span className="text-xl font-semibold">₱{total.toLocaleString()}</span>
                             </div>
 
-                            <button
-                                onClick={buy}
-                                disabled={busy || (method === 'gcash' && !ref)}
-                                className="w-full bg-teal-700 hover:bg-teal-800 text-white py-2.5 rounded-lg font-medium disabled:opacity-50"
-                            >
-                                {busy ? 'Processing…' : method === 'gcash' ? 'Pay with GCash' : 'Reserve & pay at counter'}
+                            <button onClick={reserve} disabled={busy}
+                                className="w-full inline-flex items-center justify-center gap-2 bg-teal-700 hover:bg-teal-800 text-white py-2.5 rounded-lg font-medium disabled:opacity-50">
+                                <ShoppingCart className="w-4 h-4" />
+                                {busy ? 'Reserving…' : 'Reserve for Counter Payment'}
                             </button>
+
+                            <p className="text-xs text-center text-slate-500">
+                                Pay at the counter (Cash / GCash) — cashier will confirm and give you a receipt.
+                            </p>
                         </>
                     )}
 
                     {outOfStock && (
-                        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800">
-                            This product is currently out of stock.
+                        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800 flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4" /> This product is currently out of stock.
                         </div>
                     )}
 
                     {msg && <p className="text-sm text-red-600">{msg}</p>}
-
-                    <button onClick={() => navigate(-1)} className="text-sm text-slate-500 hover:underline w-full text-center">
-                        ← Back
-                    </button>
                 </div>
             </div>
         </div>
