@@ -6,7 +6,7 @@ import {
 import * as XLSX from 'xlsx'
 import { supabase } from '../supabase'
 import { useToast } from '../components/Toast'
-import { Card, Badge, Spinner } from '../components/ui'
+import { Card, Spinner } from '../components/ui'
 
 type ReportTab = 'sales' | 'products' | 'members' | 'walkin' | 'coaching' | 'expenses' | 'attendance' | 'audit'
 
@@ -142,7 +142,7 @@ export default function Reports() {
                 {!loading && tab === 'members' && <MembersReport data={data} />}
                 {!loading && tab === 'walkin' && <WalkinReport data={data} />}
                 {!loading && tab === 'coaching' && <CoachingReport data={data} />}
-                {!loading && tab === 'expenses' && <ExpensesReport data={data} fromDate={fromDate} toDate={toDate} />}
+                {!loading && tab === 'expenses' && <ExpensesReport data={data} />}
                 {!loading && tab === 'attendance' && <AttendanceReport data={data} />}
                 {!loading && tab === 'audit' && <AuditReport data={data} />}
             </div>
@@ -410,7 +410,7 @@ function CoachingReport({ data }: any) {
 }
 
 /* ============ EXPENSES REPORT ============ */
-function ExpensesReport({ data, fromDate, toDate }: any) {
+function ExpensesReport({ data }: any) {
     const expenses = data.expenses
     const payments = data.payments
     const totalExp = expenses.reduce((s: number, e: any) => s + Number(e.amount), 0)
